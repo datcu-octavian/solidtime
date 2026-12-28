@@ -2,6 +2,7 @@ type Choice = { id: string; name: string };
 type Entry = { start: number; end: number; project: string; task: string; billable: boolean };
 type Bridge = {
     key: string;
+    label?: (value: string) => void;
     projects: () => Choice[];
     tasks: () => (Choice & { project_id: string | null })[];
     busy: () => boolean;
@@ -57,6 +58,12 @@ dialog:is(:fullscreen,.wide) main{padding-inline:5vw}
 @media(max-height:500px){
 footer{display:none}details{padding:4px 0}.shell{gap:3px;padding:5px 12px}section{gap:7px}footer,#next{font-size:12px}
 select{padding:7px}#go{min-height:42px}#actions button:not(#go){height:42px;width:42px;padding:0}
+}
+@media(pointer:coarse){
+footer{display:none}
+dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+header button{min-width:44px;min-height:44px}
+.shell{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 }
 @media(max-width:420px){header button{padding:0 7px}header b{font-size:13px}.word{display:none}}
 </style>
@@ -299,6 +306,8 @@ select{padding:7px}#go{min-height:42px}#actions button:not(#go){height:42px;widt
             state.start || state.paused
                 ? names[state.phase] + ' · ' + time
                 : 'Pomodoro' + (state.queue.length ? ' · Unsaved' : '');
+        bridge.label?.(el('#launch span').textContent || 'Pomodoro');
+        syncWake();
         el('#clock').textContent = time;
         el('#clock').style.fontSize = seconds >= 6000 ? '22cqw' : '25cqw';
         el('#phase').textContent = names[state.phase]!;
@@ -463,13 +472,44 @@ select{padding:7px}#go{min-height:42px}#actions button:not(#go){height:42px;widt
         }
     };
     el('#full').onclick = toggleFull;
-    el('#launch').onclick = () => {
+    let wake: WakeLockSentinel | undefined;
+    let requesting = false;
+    let wakeDenied = false;
+    function shouldStayAwake() {
+        return !disposed && dialog.open && !!state.start && !document.hidden;
+    }
+    function syncWake() {
+        if (!shouldStayAwake()) {
+            wakeDenied = false;
+            if (wake) void wake.release().catch(() => {});
+            wake = undefined;
+        } else if (navigator.wakeLock && !wakeDenied && !requesting && !wake) {
+            requesting = true;
+            navigator.wakeLock
+                .request('screen')
+                .then((lock) => {
+                    if (shouldStayAwake()) wake = lock;
+                    else void lock.release().catch(() => {});
+                })
+                .catch(() => {
+                    wakeDenied = true;
+                })
+                .finally(() => {
+                    requesting = false;
+                });
+        }
+    }
+    function openTimer() {
         refresh();
         dialog.showModal();
-    };
+        syncWake();
+    }
+    if (bridge.label) el('#launch').style.display = 'none';
+    el('#launch').onclick = openTimer;
     el('#close').onclick = () => dialog.close();
     dialog.onclose = () => {
         if (dialog.open) return;
+        syncWake();
         if (native && document.fullscreenElement) void document.exitFullscreen();
         unlock();
         dialog.classList.remove('wide');
@@ -506,13 +546,17 @@ select{padding:7px}#go{min-height:42px}#actions button:not(#go){height:42px;widt
     window.addEventListener('storage', storage);
     document.addEventListener('fullscreenchange', fullscreenChanged);
     document.addEventListener('visibilitychange', tick);
+    document.addEventListener('visibilitychange', syncWake);
     const interval = setInterval(tick, 250);
     refresh();
     tick();
     return {
         refresh,
+        openTimer,
         destroy() {
             disposed = true;
+            document.removeEventListener('visibilitychange', syncWake);
+            syncWake();
             clearInterval(interval);
             dialog.close();
             unlock();
