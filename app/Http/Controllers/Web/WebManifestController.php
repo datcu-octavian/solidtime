@@ -38,6 +38,14 @@ class WebManifestController extends Controller
             // Background of the splash screen before the app is loaded, it matches the app and not the brand
             'background_color' => '#000000',
             'display' => 'standalone',
+            'id' => '/',
+            'scope' => '/',
+            'start_url' => '/dashboard?pomodoro=1',
+            'orientation' => 'any',
+            'shortcuts' => [
+                ['name' => 'Pomodoro', 'url' => '/dashboard?pomodoro=1'],
+                ['name' => 'Dashboard', 'url' => '/dashboard'],
+            ],
         ], 200, [
             'Content-Type' => 'application/manifest+json',
             'Cache-Control' => 'public, max-age=3600',
