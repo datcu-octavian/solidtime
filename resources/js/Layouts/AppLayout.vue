@@ -70,6 +70,8 @@ defineProps({
     mainClass: String,
 });
 
+const pomodoro = ref<InstanceType<typeof PomodoroTimer>>();
+const pomodoroLabel = ref('Pomodoro');
 const showSidebarMenu = ref(false);
 const sidebarVisible = ref(false);
 
@@ -184,7 +186,9 @@ const page = usePage<{
                 </div>
                 <div class="border-b border-default-background-separator">
                     <CurrentSidebarTimer></CurrentSidebarTimer>
-                    <PomodoroTimer :key="getCurrentMembershipId()" />
+                    <button type="button" class="flex items-center gap-2 w-full p-2 text-sm text-text-primary" @click="pomodoro?.open()">
+                        <ClockIcon class="h-5 w-5" /> {{ pomodoroLabel }}
+                    </button>
                 </div>
                 <div
                     class="overflow-y-scroll flex-1 w-full"
@@ -363,6 +367,10 @@ const page = usePage<{
                         @click="openSidebar">
                         <PanelLeft class="h-4 w-4 text-icon-default" />
                     </Button>
+                    <button type="button" class="flex items-center gap-1 min-w-0 px-1 py-2 text-sm text-text-primary" aria-label="Open Pomodoro" @click="pomodoro?.open()">
+                        <ClockIcon class="h-5 w-5 shrink-0" />
+                        <span class="truncate">{{ pomodoroLabel }}</span>
+                    </button>
                     <div class="flex items-center gap-1">
                         <OrganizationSwitcher></OrganizationSwitcher>
                         <Button
@@ -404,6 +412,7 @@ const page = usePage<{
             </div>
         </div>
     </div>
+    <PomodoroTimer ref="pomodoro" :key="getCurrentMembershipId()" @label="pomodoroLabel = $event" />
     <NotificationContainer></NotificationContainer>
     <UserTimezoneMismatchModal></UserTimezoneMismatchModal>
     <CommandPaletteProvider></CommandPaletteProvider>
