@@ -8,6 +8,8 @@ import { useProjectsQuery } from '@/utils/useProjectsQuery';
 import { useTasksQuery } from '@/utils/useTasksQuery';
 import { mountPomodoro } from './Pomodoro';
 
+const emit = defineEmits<{ label: [value: string] }>();
+defineExpose({ open: () => widget?.openTimer() });
 const host = ref<HTMLElement>();
 const { projects } = useProjectsQuery();
 const { tasks } = useTasksQuery();
@@ -21,6 +23,7 @@ onMounted(() => {
     const member = getCurrentMembershipId();
     if (!organization || !member || !host.value) return;
     widget = mountPomodoro(host.value, {
+        label: (value) => emit('label', value),
         key: organization + '.' + member,
         projects: () => projects.value.filter((p) => !p.is_archived),
         tasks: () => tasks.value.filter((t) => !t.is_done),
@@ -47,6 +50,9 @@ onMounted(() => {
             }
         },
     });
+    if (new URLSearchParams(location.search).get('pomodoro') === '1') {
+        widget.openTimer();
+    }
 });
 watch([projects, tasks], () => widget?.refresh());
 onBeforeUnmount(() => widget?.destroy());
